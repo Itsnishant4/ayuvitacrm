@@ -1,5 +1,5 @@
 import React from "react"
-import { Github, Activity, ShieldCheck, Rocket, ExternalLink } from "lucide-react"
+import { GitBranch, Activity, ShieldCheck, Rocket, ExternalLink } from "lucide-react"
 
 const REPO_URL = "https://github.com/Itsnishant4/ayuvitacrm/releases"
 
@@ -16,7 +16,7 @@ export default async function AdminDashboard() {
   }
 
   const cards = [
-    { label: "Update Channel", value: "GitHub Releases", icon: <Github className="w-6 h-6 text-blue-600" />, color: "bg-blue-100" },
+    { label: "Update Channel", value: "GitHub Releases", icon: <GitBranch className="w-6 h-6 text-blue-600" />, color: "bg-blue-100" },
     { label: "Latest Version", value: latest ? `v${latest.tag_name}` : "N/A", icon: <ShieldCheck className="w-6 h-6 text-emerald-600" />, color: "bg-emerald-100" },
     { label: "Live Status", value: "Feed Active", icon: <Activity className="w-6 h-6 text-violet-600" />, color: "bg-violet-100" },
     { label: "Published", value: latest?.published_at ? new Date(latest.published_at).toLocaleDateString() : "N/A", icon: <Rocket className="w-6 h-6 text-amber-600" />, color: "bg-amber-100" },
@@ -56,7 +56,7 @@ export default async function AdminDashboard() {
         </ol>
         <a href={REPO_URL} target="_blank" rel="noreferrer"
           className="inline-flex items-center gap-2 mt-4 text-blue-600 hover:text-blue-700 text-sm font-bold">
-          <Github className="w-4 h-4" /> Open GitHub Releases <ExternalLink className="w-3 h-3" />
+          <GitBranch className="w-4 h-4" /> Open GitHub Releases <ExternalLink className="w-3 h-3" />
         </a>
       </div>
     </div>

@@ -15,6 +15,7 @@ database.sqlite-shm
 playwright-report
 test-results
 .opencode
+.dev-server.log
 latest_bundle
 admin-panel/.vercel
 admin-panel/.env*

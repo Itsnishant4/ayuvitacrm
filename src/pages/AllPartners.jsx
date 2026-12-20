@@ -415,7 +415,7 @@ const AllPartners = ({ user, onNavigate }) => {
 
   const roleOptions = user?.role === 'admin' 
     ? [
-        { label: 'State Franchisee', value: 'state_franchisee' },
+        { label: 'Area Franchisee', value: 'state_franchisee' },
         { label: 'City Franchisee', value: 'city_franchisee' },
         { label: 'Retailer', value: 'retailer' },
         { label: 'Sub-Retailer', value: 'sub_retailer' }
@@ -433,7 +433,7 @@ const AllPartners = ({ user, onNavigate }) => {
 
   const getRoleBadge = (role) => {
     switch (role) {
-      case 'state_franchisee': return <Badge tone="attention">🏅 State Franchisee</Badge>;
+      case 'state_franchisee': return <Badge tone="attention">🏅 Area Franchisee</Badge>;
       case 'city_franchisee': return <Badge tone="warning">🌆 City Franchisee</Badge>;
       case 'retailer': return <Badge tone="info">🛍️ Retailer</Badge>;
       case 'sub_retailer': return <Badge tone="success">🔗 Sub-Retailer</Badge>;
@@ -727,7 +727,7 @@ const AllPartners = ({ user, onNavigate }) => {
 
               {(addFormData.role === 'city_franchisee' || addFormData.role === 'retailer') && (
                 <Select
-                  label={addFormData.role === 'city_franchisee' ? 'Select Parent State Franchisee' : 'Select Parent City Franchisee'}
+                  label={addFormData.role === 'city_franchisee' ? 'Select Parent Area Franchisee' : 'Select Parent City Franchisee'}
                   options={[
                     { label: 'None / Central', value: '' },
                     ...partners
@@ -751,7 +751,7 @@ const AllPartners = ({ user, onNavigate }) => {
             
             {(addFormData.role === 'state_franchisee' || addFormData.role === 'city_franchisee') && (
               <TextField
-                label={addFormData.role === 'state_franchisee' ? 'State Name' : 'City Name'}
+                label={addFormData.role === 'state_franchisee' ? 'Area Name' : 'City Name'}
                 value={addFormData.region}
                 onChange={(val) => setAddFormData({ ...addFormData, region: val })}
                 placeholder={addFormData.role === 'state_franchisee' ? 'e.g. Maharashtra' : 'e.g. Mumbai'}
@@ -827,7 +827,7 @@ const AllPartners = ({ user, onNavigate }) => {
             />
             {(editFormData.role === 'state_franchisee' || editFormData.role === 'city_franchisee') && (
               <TextField
-                label={editFormData.role === 'state_franchisee' ? 'State Name' : 'City Name'}
+                label={editFormData.role === 'state_franchisee' ? 'Area Name' : 'City Name'}
                 value={editFormData.region}
                 onChange={(val) => setEditFormData({ ...editFormData, region: val })}
                 autoComplete="off"
@@ -836,7 +836,7 @@ const AllPartners = ({ user, onNavigate }) => {
             <Select
               label="Role"
               options={[
-                { label: 'State Franchisee', value: 'state_franchisee' },
+                { label: 'Area Franchisee', value: 'state_franchisee' },
                 { label: 'City Franchisee', value: 'city_franchisee' },
                 { label: 'Retailer', value: 'retailer' },
                 { label: 'Sub-Retailer', value: 'sub_retailer' }

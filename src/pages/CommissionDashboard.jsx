@@ -187,27 +187,27 @@ const CommissionDashboard = ({ user, onNavigate }) => {
 
       const chain = getChainNodes(referralCode);
 
-      // 1. Retailer (10%) - only for retailer / sub_retailer roles
+      // 1. Retailer (35%) - only for retailer / sub_retailer roles
       if (partner.role === 'retailer' || partner.role === 'sub_retailer') {
         retailerCode = partner.referral_code;
         retailerName = partner.name;
-        retailerAmount = commissionableTotal * 0.10;
+        retailerAmount = commissionableTotal * 0.35;
       }
 
-      // 2. City Franchisee (25%) - resolved from chain
+      // 2. City Franchisee (15%) - resolved from chain
       const cityPartner = chain.find(node => node.role === 'city_franchisee');
       if (cityPartner) {
         cityCode = cityPartner.referral_code;
         cityName = cityPartner.name;
-        cityAmount = commissionableTotal * 0.25;
+        cityAmount = commissionableTotal * 0.15;
       }
 
-      // 3. State Franchisee (30%) - resolved from chain
+      // 3. Area Franchisee (15%) - resolved from chain
       const statePartner = chain.find(node => node.role === 'state_franchisee');
       if (statePartner) {
         stateCode = statePartner.referral_code;
         stateName = statePartner.name;
-        stateAmount = commissionableTotal * 0.30;
+        stateAmount = commissionableTotal * 0.15;
       }
 
       // 4. Override Partner (5%) - only applicable if partner is sub_retailer
@@ -290,7 +290,7 @@ const CommissionDashboard = ({ user, onNavigate }) => {
         if (c.stateCode.toLowerCase() === code) {
           directEarnings += c.stateAmount;
         }
-        // State Franchisee pays City Franchisee (25%) if present
+        // Area Franchisee pays City Franchisee (15%) if present
         if (c.cityCode && c.stateCode.toLowerCase() === code) {
           totalPayableToRetailers += c.cityAmount;
         }
@@ -304,9 +304,9 @@ const CommissionDashboard = ({ user, onNavigate }) => {
       const isAncestor = [c.stateCode.toLowerCase(), c.cityCode.toLowerCase()].includes(code);
       if (isAncestor) {
         if (c.partner_role === 'retailer') {
-          totalPayableToRetailers += c.retailerAmount; // 10%
+          totalPayableToRetailers += c.retailerAmount; // 35%
         } else if (c.partner_role === 'sub_retailer') {
-          totalPayableToSubRetailers += c.retailerAmount; // 10%
+          totalPayableToSubRetailers += c.retailerAmount; // 35%
           if (c.overrideCode.toLowerCase() === code) {
             overrideEarnings += c.overrideAmount;
           } else {
@@ -398,15 +398,15 @@ const CommissionDashboard = ({ user, onNavigate }) => {
       "Commissionable Value (Net)": `INR ${c.commissionable_amount.toFixed(2)}`,
       "Referral Code Used": c.referral_code,
       "Partner Level": c.partner_role,
-      "State Franchisee Name": c.stateName || 'N/A',
-      "State Franchisee Code": c.stateCode || 'N/A',
-      "State Franchisee Commission (30%)": `INR ${c.stateAmount.toFixed(2)}`,
+      "Area Franchisee Name": c.stateName || 'N/A',
+      "Area Franchisee Code": c.stateCode || 'N/A',
+      "Area Franchisee Commission (15%)": `INR ${c.stateAmount.toFixed(2)}`,
       "City Franchisee Name": c.cityName || 'N/A',
       "City Franchisee Code": c.cityCode || 'N/A',
-      "City Franchisee Commission (25%)": `INR ${c.cityAmount.toFixed(2)}`,
+      "City Franchisee Commission (15%)": `INR ${c.cityAmount.toFixed(2)}`,
       "Retailer Name": c.retailerName || 'N/A',
       "Retailer Code": c.retailerCode || 'N/A',
-      "Retailer Commission (10%)": `INR ${c.retailerAmount.toFixed(2)}`,
+      "Retailer Commission (35%)": `INR ${c.retailerAmount.toFixed(2)}`,
       "Override Partner Name": c.overrideName || 'N/A',
       "Override Code": c.overrideCode || 'N/A',
       "Override Commission (5%)": `INR ${c.overrideAmount.toFixed(2)}`
@@ -416,7 +416,7 @@ const CommissionDashboard = ({ user, onNavigate }) => {
 
   const getBadgeForRole = (role) => {
     switch (role) {
-      case 'state_franchisee': return <Badge tone="attention">State Franchisee</Badge>;
+      case 'state_franchisee': return <Badge tone="attention">Area Franchisee</Badge>;
       case 'city_franchisee': return <Badge tone="warning">City Franchisee</Badge>;
       case 'retailer': return <Badge tone="info">Retailer</Badge>;
       case 'sub_retailer': return <Badge tone="success">Sub-Retailer</Badge>;
@@ -564,9 +564,9 @@ const CommissionDashboard = ({ user, onNavigate }) => {
                   { title: 'Customer' },
                   { title: 'Sales Total' },
                   { title: 'Code Used' },
-                  { title: 'State Franchisee (30%)' },
-                  { title: 'City Franchisee (25%)' },
-                  { title: 'Retailer (10%)' },
+                  { title: 'Area Franchisee (15%)' },
+                  { title: 'City Franchisee (15%)' },
+                  { title: 'Retailer (35%)' },
                   { title: 'Override Partner (5%)' }
                 ]}
                 selectable={false}
@@ -683,7 +683,7 @@ const CommissionDashboard = ({ user, onNavigate }) => {
                   </IndexTable.Cell>
                   <IndexTable.Cell className="bg-zinc-50 dark:bg-zinc-900/30 border-t-2 border-double border-zinc-200 dark:border-zinc-800">
                     <BlockStack gap="050">
-                      <Text variant="bodyXs" tone="subdued">Total State</Text>
+                      <Text variant="bodyXs" tone="subdued">Total Area</Text>
                       <Text variant="bodyMd" fontWeight="bold" tone="success">
                         ₹{filteredTotalState.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </Text>
