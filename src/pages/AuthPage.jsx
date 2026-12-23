@@ -14,6 +14,24 @@ import {
 import enTranslations from '@shopify/polaris/locales/en.json';
 import toast from 'react-hot-toast';
 
+const SIGNUP_ROLE_MAP = {
+  state_franchisee: 'state_franchisee',
+  city_franchisee: 'city_franchisee',
+  area_franchisee: 'area_franchisee',
+  retailer: 'retailer',
+  franchisee: 'state_franchisee',
+  sub_retailer: 'retailer',
+};
+
+const ROLE_LABELS = {
+  state_franchisee: 'State Franchisee',
+  city_franchisee: 'City Franchisee',
+  area_franchisee: 'Area Franchisee',
+  retailer: 'Retailer',
+};
+
+const normalizeSignupRole = (role) => SIGNUP_ROLE_MAP[role] || 'state_franchisee';
+
 const AuthPage = ({ onAuthSuccess }) => {
   const [mode, setMode] = useState('login'); // 'login' or 'signup'
   const [username, setUsername] = useState('');
@@ -22,6 +40,7 @@ const AuthPage = ({ onAuthSuccess }) => {
   // Franchisee code verification states
   const [referralCode, setReferralCode] = useState('');
   const [referralName, setReferralName] = useState('');
+  const [referralRole, setReferralRole] = useState('');
   const [codeVerified, setCodeVerified] = useState(false);
   const [verifyingCode, setVerifyingCode] = useState(false);
 
@@ -31,6 +50,7 @@ const AuthPage = ({ onAuthSuccess }) => {
   const handleVerifyCode = async () => {
     if (!referralCode.trim()) {
       setReferralName('');
+      setReferralRole('');
       setCodeVerified(false);
       return;
     }
@@ -40,10 +60,12 @@ const AuthPage = ({ onAuthSuccess }) => {
       const result = await window.api.supabaseVerifyReferral(referralCode.trim());
       if (result.success) {
         setReferralName(result.data.name);
+        setReferralRole(normalizeSignupRole(result.data.role));
         setCodeVerified(true);
         toast.success(`Verified: ${result.data.name}`);
       } else {
         setReferralName('');
+        setReferralRole('');
         setCodeVerified(false);
         setError(result.error || 'Franchisee referral code not found');
       }
@@ -76,7 +98,7 @@ const AuthPage = ({ onAuthSuccess }) => {
           setError(result.error || 'Invalid credentials');
         }
       } else {
-        const role = referralCode.trim() ? 'state_franchisee' : 'admin';
+        const role = referralCode.trim() ? normalizeSignupRole(referralRole) : 'admin';
         const result = await window.api.signup({ 
           username, 
           password, 
@@ -89,6 +111,7 @@ const AuthPage = ({ onAuthSuccess }) => {
           setPassword('');
           setReferralCode('');
           setReferralName('');
+          setReferralRole('');
           setCodeVerified(false);
         } else {
           setError(result.error || 'Failed to create account');
@@ -146,6 +169,7 @@ const AuthPage = ({ onAuthSuccess }) => {
                               setReferralCode(val.toUpperCase());
                               setCodeVerified(false);
                               setReferralName('');
+                              setReferralRole('');
                             }}
                             placeholder="e.g. RV-001"
                             autoComplete="off"
@@ -164,7 +188,7 @@ const AuthPage = ({ onAuthSuccess }) => {
                       {codeVerified && referralName && (
                         <Box padding="150" background="bg-fill-success-subdued" borderRadius="100">
                           <Text variant="bodySm" tone="success">
-                            ✓ Name: <strong>{referralName}</strong>
+                            ✓ Name: <strong>{referralName}</strong> ({ROLE_LABELS[referralRole] || 'Franchisee'})
                           </Text>
                         </Box>
                       )}
@@ -218,6 +242,7 @@ const AuthPage = ({ onAuthSuccess }) => {
                     setError('');
                     setReferralCode('');
                     setReferralName('');
+                    setReferralRole('');
                     setCodeVerified(false);
                   }}
                 >

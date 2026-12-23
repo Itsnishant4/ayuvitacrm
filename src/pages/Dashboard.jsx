@@ -26,6 +26,13 @@ import { format, subDays, startOfDay, endOfDay } from "date-fns";
 import toast from 'react-hot-toast';
 import { useData } from '../contexts/DataContext';
 
+const ROLE_LABELS = {
+  state_franchisee: 'State Franchisee',
+  city_franchisee: 'City Franchisee',
+  area_franchisee: 'Area Franchisee',
+  retailer: 'Retailer',
+};
+
 const Dashboard = ({ user, onNavigate }) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -47,7 +54,7 @@ const Dashboard = ({ user, onNavigate }) => {
   const [popoverActive, setPopoverActive] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(new Date());
 
-  const kpiCellSpan = ['state_franchisee', 'city_franchisee'].includes(user?.role)
+  const kpiCellSpan = ['state_franchisee', 'city_franchisee', 'area_franchisee'].includes(user?.role)
     ? { xs: 6, sm: 6, md: 4, lg: 4, xl: 4 }
     : { xs: 6, sm: 6, md: 3, lg: 3, xl: 3 };
 
@@ -175,7 +182,7 @@ const Dashboard = ({ user, onNavigate }) => {
                   </Text>
                   <InlineStack gap="150" blockAlign="center">
                     <Badge tone={user?.role === 'admin' ? 'brand' : 'success'}>
-                      {user?.role === 'admin' ? 'Admin' : 'Franchisee'}
+                      {user?.role === 'admin' ? 'Admin' : (ROLE_LABELS[user?.role] || 'Franchisee')}
                     </Badge>
                     {user?.referral_code && (
                       <Badge tone="attention">
@@ -256,7 +263,7 @@ const Dashboard = ({ user, onNavigate }) => {
                     <Button onClick={() => onNavigate('manage-customers')} icon={<UserPlus size={15} />} variant="secondary">
                       Customers
                     </Button>
-                    {!['state_franchisee', 'city_franchisee'].includes(user?.role) && (
+                    {!['state_franchisee', 'city_franchisee', 'area_franchisee'].includes(user?.role) && (
                       <Button onClick={() => onNavigate('stock-management')} icon={<Boxes size={15} />} variant="secondary">
                         Stock
                       </Button>
@@ -332,7 +339,7 @@ const Dashboard = ({ user, onNavigate }) => {
             </Grid.Cell>
 
             {/* KPI 4: Low Stock Alert */}
-            {!['state_franchisee', 'city_franchisee'].includes(user?.role) && (
+            {!['state_franchisee', 'city_franchisee', 'area_franchisee'].includes(user?.role) && (
               <Grid.Cell columnSpan={kpiCellSpan}>
                 <LegacyCard sectioned>
                   <InlineStack align="space-between" blockAlign="center">
@@ -461,7 +468,7 @@ const Dashboard = ({ user, onNavigate }) => {
         <Layout.Section>
           <Grid>
             {/* Top Products Chart */}
-            <Grid.Cell columnSpan={['state_franchisee', 'city_franchisee'].includes(user?.role) ? { xs: 6, sm: 6, md: 6, lg: 12, xl: 12 } : { xs: 6, sm: 6, md: 6, lg: 8, xl: 8 }}>
+            <Grid.Cell columnSpan={['state_franchisee', 'city_franchisee', 'area_franchisee'].includes(user?.role) ? { xs: 6, sm: 6, md: 6, lg: 12, xl: 12 } : { xs: 6, sm: 6, md: 6, lg: 8, xl: 8 }}>
               <LegacyCard title="Top Selling Products by Revenue" sectioned>
                 <div style={{ height: '330px', width: '100%' }}>
                   {data?.topProducts && data.topProducts.length > 0 ? (
@@ -500,7 +507,7 @@ const Dashboard = ({ user, onNavigate }) => {
             </Grid.Cell>
 
             {/* Critical Stock Alerts List */}
-            {!['state_franchisee', 'city_franchisee'].includes(user?.role) && (
+            {!['state_franchisee', 'city_franchisee', 'area_franchisee'].includes(user?.role) && (
               <Grid.Cell columnSpan={{ xs: 6, sm: 6, md: 6, lg: 4, xl: 4 }}>
                 <LegacyCard title="Critical Stock Alerts" sectioned>
                   <div style={{ height: '330px', overflowY: 'auto' }}>

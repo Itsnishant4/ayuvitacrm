@@ -23,6 +23,20 @@ import toast from 'react-hot-toast';
 import { exportToCSV } from '../lib/exportUtils';
 import { useData } from '../contexts/DataContext';
 
+const FRANCHISEE_ROLES = ['state_franchisee', 'city_franchisee', 'area_franchisee'];
+const PARTNER_ROLES = ['state_franchisee', 'city_franchisee', 'area_franchisee', 'retailer'];
+const PARENT_ROLE_MAP = {
+  city_franchisee: 'state_franchisee',
+  area_franchisee: 'city_franchisee',
+  retailer: 'area_franchisee',
+};
+const ROLE_LABELS = {
+  state_franchisee: 'State Franchisee',
+  city_franchisee: 'City Franchisee',
+  area_franchisee: 'Area Franchisee',
+  retailer: 'Retailer',
+};
+
 const AllPartners = ({ user, onNavigate }) => {
   const { partners: ctxPartners, orders: ctxOrders, loading: ctxLoading, fetchOrders: fetchCtxOrders, fetchPartners: fetchCtxPartners } = useData();
   const [partners, setPartners] = useState([]);
@@ -75,20 +89,6 @@ const AllPartners = ({ user, onNavigate }) => {
       const maxNum = retailerCodes.length > 0 ? Math.max(...retailerCodes) : 0;
       const nextNumStr = String(maxNum + 1).padStart(3, '0');
       return `AV-${nextNumStr}`;
-    } else if (role === 'sub_retailer' && parentCode) {
-      const parentParts = parentCode.split('-');
-      const parentNum = parentParts.length > 1 ? parentParts[1] : '';
-      
-      const prefix = `BV-${parentNum}`;
-      const childIndices = partners
-        .filter(p => p.referral_code && p.referral_code.startsWith(prefix))
-        .map(p => {
-          const suffix = p.referral_code.substring(prefix.length);
-          const index = parseInt(suffix);
-          return isNaN(index) ? 0 : index;
-        });
-      const maxIndex = childIndices.length > 0 ? Math.max(...childIndices) : 0;
-      return `${prefix}${maxIndex + 1}`;
     } else if (role === 'state_franchisee') {
       const stateCodes = partners
         .filter(p => p.referral_code && p.referral_code.startsWith('RV-'))
@@ -109,6 +109,16 @@ const AllPartners = ({ user, onNavigate }) => {
       const maxNum = cityCodes.length > 0 ? Math.max(...cityCodes) : 0;
       const nextNumStr = String(maxNum + 1).padStart(3, '0');
       return `CV-${nextNumStr}`;
+    } else if (role === 'area_franchisee') {
+      const areaCodes = partners
+        .filter(p => p.referral_code && p.referral_code.startsWith('ARV-'))
+        .map(p => {
+          const num = parseInt(p.referral_code.split('-')[1]);
+          return isNaN(num) ? 0 : num;
+        });
+      const maxNum = areaCodes.length > 0 ? Math.max(...areaCodes) : 0;
+      const nextNumStr = String(maxNum + 1).padStart(3, '0');
+      return `ARV-${nextNumStr}`;
     }
     return '';
   };
@@ -121,13 +131,13 @@ const AllPartners = ({ user, onNavigate }) => {
     let current = partner;
     let depth = 0;
     
-    const franchiseeRoles = ['state_franchisee', 'city_franchisee'];
+    const franchiseeRoles = FRANCHISEE_ROLES;
     while (current && depth < 10) {
+      chain.unshift(`${current.name} (${current.referral_code})`);
       if (franchiseeRoles.includes(user?.role) && current.referral_code.toLowerCase() === user.referral_code.toLowerCase()) {
         break;
       }
       
-      chain.unshift(`${current.name} (${current.referral_code})`);
       if (current.parent_code) {
         const parent = partners.find(p => p.referral_code.toLowerCase() === current.parent_code.toLowerCase());
         if (parent) {
@@ -152,17 +162,17 @@ const AllPartners = ({ user, onNavigate }) => {
   const getChainNodes = (partner) => {
     if (!partner || !partner.referral_code) return [];
     
-    const franchiseeRoles = ['state_franchisee', 'city_franchisee'];
+    const franchiseeRoles = FRANCHISEE_ROLES;
     const nodes = [];
     let current = partner;
     let depth = 0;
     
     while (current && depth < 10) {
+      nodes.unshift(current);
       if (franchiseeRoles.includes(user?.role) && current.referral_code.toLowerCase() === user.referral_code.toLowerCase()) {
         break;
       }
       
-      nodes.unshift(current);
       if (current.parent_code) {
         const parent = partners.find(p => p.referral_code.toLowerCase() === current.parent_code.toLowerCase());
         if (parent) {
@@ -190,10 +200,10 @@ const AllPartners = ({ user, onNavigate }) => {
         return 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900';
       case 'city_franchisee':
         return 'bg-violet-100 text-violet-800 border-violet-200 dark:bg-violet-950 dark:text-violet-300 dark:border-violet-900';
+      case 'area_franchisee':
+        return 'bg-green-100 text-green-800 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-900';
       case 'retailer':
         return 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-900';
-      case 'sub_retailer':
-        return 'bg-green-100 text-green-800 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-900';
       default:
         return 'bg-neutral-100 text-neutral-800 border-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:border-neutral-700';
     }
@@ -327,6 +337,82 @@ const AllPartners = ({ user, onNavigate }) => {
     setIsOrdersDialogOpen(true);
   };
 
+  const isFranchiseeUser = FRANCHISEE_ROLES.includes(user?.role);
+
+  const roleOptions = user?.role === 'admin'
+    ? [
+        { label: 'State Franchisee', value: 'state_franchisee' },
+        { label: 'City Franchisee', value: 'city_franchisee' },
+        { label: 'Area Franchisee', value: 'area_franchisee' },
+        { label: 'Retailer', value: 'retailer' }
+      ]
+    : user?.role === 'state_franchisee'
+    ? [
+        { label: 'City Franchisee', value: 'city_franchisee' },
+        { label: 'Area Franchisee', value: 'area_franchisee' },
+        { label: 'Retailer', value: 'retailer' }
+      ]
+    : user?.role === 'city_franchisee'
+    ? [
+        { label: 'Area Franchisee', value: 'area_franchisee' },
+        { label: 'Retailer', value: 'retailer' }
+      ]
+    : user?.role === 'area_franchisee'
+    ? [
+        { label: 'Retailer', value: 'retailer' }
+      ]
+    : [];
+
+  const getDefaultParentCode = (role) => {
+    const requiredParentRole = PARENT_ROLE_MAP[role];
+    if (!requiredParentRole) return '';
+    if (isFranchiseeUser && requiredParentRole === user?.role) {
+      return user.referral_code || '';
+    }
+    return '';
+  };
+
+  const getParentOptions = (role) => {
+    const requiredParentRole = PARENT_ROLE_MAP[role];
+    if (!requiredParentRole) return [];
+    const options = partners
+      .filter(p => p.role === requiredParentRole)
+      .map(p => ({ label: `${p.name} (${p.referral_code})`, value: p.referral_code }));
+    if (user?.role === 'admin') {
+      return [{ label: 'None / Central', value: '' }, ...options];
+    }
+    return [{ label: `Select Parent ${ROLE_LABELS[requiredParentRole]}...`, value: '' }, ...options];
+  };
+
+  const getRegionFieldConfig = (role) => {
+    switch (role) {
+      case 'state_franchisee':
+        return { label: 'State Name', placeholder: 'e.g. Maharashtra' };
+      case 'city_franchisee':
+        return { label: 'City Name', placeholder: 'e.g. Mumbai' };
+      case 'area_franchisee':
+        return { label: 'Area Name', placeholder: 'e.g. Andheri' };
+      default:
+        return null;
+    }
+  };
+
+  const openAddDialog = () => {
+    const defaultRole = roleOptions[0]?.value || 'retailer';
+    setAddFormData({ 
+      name: '', 
+      email: '', 
+      phone: '', 
+      referral_code: '', 
+      role: defaultRole, 
+      parent_code: getDefaultParentCode(defaultRole),
+      region: ''
+    }); 
+    setAddError(''); 
+    setRefCodeManuallyEdited(false); 
+    setIsAddDialogOpen(true); 
+  };
+
   const handleAddPartner = async () => {
     if (!addFormData.name || !addFormData.phone) {
       setAddError('Name and phone number are required.');
@@ -336,15 +422,35 @@ const AllPartners = ({ user, onNavigate }) => {
       setAddError('Referral code is required.');
       return;
     }
-    setIsAdding(true);
-    setAddError('');
 
-    // If logged in as franchisee, automatically set parent_code to user's code for downline roles
+    const requiredParentRole = PARENT_ROLE_MAP[addFormData.role];
     let parent = addFormData.parent_code;
-    const franchiseeRoles = ['state_franchisee', 'city_franchisee'];
-    if (franchiseeRoles.includes(user?.role) && ['city_franchisee', 'retailer'].includes(addFormData.role)) {
+
+    // The immediate downline of a logged-in franchisee is always parented to them
+    if (isFranchiseeUser && requiredParentRole === user?.role) {
       parent = user.referral_code;
     }
+
+    if (requiredParentRole) {
+      if (!parent && user?.role !== 'admin') {
+        setAddError(`Please select a parent ${ROLE_LABELS[requiredParentRole]}.`);
+        return;
+      }
+      if (parent) {
+        const parentPartner = partners.find(p => p.referral_code?.toLowerCase() === parent.toLowerCase());
+        if (!parentPartner) {
+          setAddError(`Parent ${ROLE_LABELS[requiredParentRole]} not found in your network.`);
+          return;
+        }
+        if (parentPartner.role !== requiredParentRole) {
+          setAddError(`Parent for a ${ROLE_LABELS[addFormData.role]} must be a ${ROLE_LABELS[requiredParentRole]}.`);
+          return;
+        }
+      }
+    }
+
+    setIsAdding(true);
+    setAddError('');
 
     const result = await window.api.supabaseAddPartner({
       name: addFormData.name,
@@ -359,7 +465,8 @@ const AllPartners = ({ user, onNavigate }) => {
     if (result.success) {
       toast.success('Referral added successfully to cloud!');
       setIsAddDialogOpen(false);
-      setAddFormData({ name: '', email: '', phone: '', referral_code: '', role: 'retailer', parent_code: '', region: '' });
+      const defaultRole = roleOptions[0]?.value || 'retailer';
+      setAddFormData({ name: '', email: '', phone: '', referral_code: '', role: defaultRole, parent_code: getDefaultParentCode(defaultRole), region: '' });
       setRefCodeManuallyEdited(false);
       refetchPartners();
     } else {
@@ -408,35 +515,12 @@ const AllPartners = ({ user, onNavigate }) => {
     setSortDirection(direction);
   };
 
-  // Get retailer role options for parent code selection
-  const retailerOptions = partners
-    .filter(p => p.role === 'retailer')
-    .map(p => ({ label: `${p.name} (${p.referral_code})`, value: p.referral_code }));
-
-  const roleOptions = user?.role === 'admin' 
-    ? [
-        { label: 'Area Franchisee', value: 'state_franchisee' },
-        { label: 'City Franchisee', value: 'city_franchisee' },
-        { label: 'Retailer', value: 'retailer' },
-        { label: 'Sub-Retailer', value: 'sub_retailer' }
-      ]
-    : user?.role === 'state_franchisee'
-    ? [
-        { label: 'City Franchisee', value: 'city_franchisee' },
-        { label: 'Retailer', value: 'retailer' },
-        { label: 'Sub-Retailer', value: 'sub_retailer' }
-      ]
-    : [
-        { label: 'Retailer', value: 'retailer' },
-        { label: 'Sub-Retailer', value: 'sub_retailer' }
-      ];
-
   const getRoleBadge = (role) => {
     switch (role) {
-      case 'state_franchisee': return <Badge tone="attention">🏅 Area Franchisee</Badge>;
+      case 'state_franchisee': return <Badge tone="attention">🏛️ State Franchisee</Badge>;
       case 'city_franchisee': return <Badge tone="warning">🌆 City Franchisee</Badge>;
+      case 'area_franchisee': return <Badge tone="success">📍 Area Franchisee</Badge>;
       case 'retailer': return <Badge tone="info">🛍️ Retailer</Badge>;
-      case 'sub_retailer': return <Badge tone="success">🔗 Sub-Retailer</Badge>;
       default: return <Badge tone="subdued">Partner</Badge>;
     }
   };
@@ -447,25 +531,10 @@ const AllPartners = ({ user, onNavigate }) => {
       title="Referral Partners"
       subtitle="View, edit, and audit referral partners and custom promotional codes via Cloud"
       compactTitle
-      primaryAction={{
+      primaryAction={roleOptions.length > 0 ? {
         content: 'Add Referral',
-        onAction: () => { 
-          // Default parent to user code if franchisee
-          const franchiseeRoles = ['state_franchisee', 'city_franchisee'];
-          setAddFormData({ 
-            name: '', 
-            email: '', 
-            phone: '', 
-            referral_code: '', 
-            role: 'retailer', 
-            parent_code: franchiseeRoles.includes(user?.role) ? user.referral_code : '',
-            region: ''
-          }); 
-          setAddError(''); 
-          setRefCodeManuallyEdited(false); 
-          setIsAddDialogOpen(true); 
-        }
-      }}
+        onAction: openAddDialog
+      } : undefined}
       secondaryActions={[
         {
           content: 'Export CSV',
@@ -712,30 +781,17 @@ const AllPartners = ({ user, onNavigate }) => {
                 label="Partner Level"
                 options={roleOptions}
                 value={addFormData.role}
-                onChange={(val) => setAddFormData({ ...addFormData, role: val, parent_code: '' })}
+                onChange={(val) => setAddFormData({ ...addFormData, role: val, parent_code: getDefaultParentCode(val) })}
               />
               
-              {addFormData.role === 'sub_retailer' && (
+              {PARENT_ROLE_MAP[addFormData.role] && (
                 <Select
-                  label="Select Parent Retailer"
-                  options={[{ label: 'Select a Retailer...', value: '' }, ...retailerOptions]}
+                  label={`Select Parent ${ROLE_LABELS[PARENT_ROLE_MAP[addFormData.role]]}`}
+                  options={getParentOptions(addFormData.role)}
                   value={addFormData.parent_code}
                   onChange={(val) => setAddFormData({ ...addFormData, parent_code: val })}
-                  requiredIndicator
-                />
-              )}
-
-              {(addFormData.role === 'city_franchisee' || addFormData.role === 'retailer') && (
-                <Select
-                  label={addFormData.role === 'city_franchisee' ? 'Select Parent Area Franchisee' : 'Select Parent City Franchisee'}
-                  options={[
-                    { label: 'None / Central', value: '' },
-                    ...partners
-                      .filter(p => addFormData.role === 'city_franchisee' ? p.role === 'state_franchisee' : ['state_franchisee', 'city_franchisee'].includes(p.role))
-                      .map(p => ({ label: `${p.name} (${p.referral_code})`, value: p.referral_code }))
-                  ]}
-                  value={addFormData.parent_code}
-                  onChange={(val) => setAddFormData({ ...addFormData, parent_code: val })}
+                  disabled={isFranchiseeUser && PARENT_ROLE_MAP[addFormData.role] === user?.role}
+                  requiredIndicator={user?.role !== 'admin'}
                 />
               )}
             </FormLayout.Group>
@@ -749,12 +805,12 @@ const AllPartners = ({ user, onNavigate }) => {
               autoComplete="off"
             />
             
-            {(addFormData.role === 'state_franchisee' || addFormData.role === 'city_franchisee') && (
+            {getRegionFieldConfig(addFormData.role) && (
               <TextField
-                label={addFormData.role === 'state_franchisee' ? 'Area Name' : 'City Name'}
+                label={getRegionFieldConfig(addFormData.role).label}
                 value={addFormData.region}
                 onChange={(val) => setAddFormData({ ...addFormData, region: val })}
-                placeholder={addFormData.role === 'state_franchisee' ? 'e.g. Maharashtra' : 'e.g. Mumbai'}
+                placeholder={getRegionFieldConfig(addFormData.role).placeholder}
                 autoComplete="off"
               />
             )}
@@ -825,9 +881,9 @@ const AllPartners = ({ user, onNavigate }) => {
               onChange={(val) => setEditFormData({ ...editFormData, phone: val })}
               autoComplete="off"
             />
-            {(editFormData.role === 'state_franchisee' || editFormData.role === 'city_franchisee') && (
+            {getRegionFieldConfig(editFormData.role) && (
               <TextField
-                label={editFormData.role === 'state_franchisee' ? 'Area Name' : 'City Name'}
+                label={getRegionFieldConfig(editFormData.role).label}
                 value={editFormData.region}
                 onChange={(val) => setEditFormData({ ...editFormData, region: val })}
                 autoComplete="off"
@@ -835,12 +891,7 @@ const AllPartners = ({ user, onNavigate }) => {
             )}
             <Select
               label="Role"
-              options={[
-                { label: 'Area Franchisee', value: 'state_franchisee' },
-                { label: 'City Franchisee', value: 'city_franchisee' },
-                { label: 'Retailer', value: 'retailer' },
-                { label: 'Sub-Retailer', value: 'sub_retailer' }
-              ]}
+              options={PARTNER_ROLES.map(role => ({ label: ROLE_LABELS[role], value: role }))}
               value={editFormData.role}
               onChange={(val) => setEditFormData({ ...editFormData, role: val })}
               disabled={user?.role !== 'admin'}

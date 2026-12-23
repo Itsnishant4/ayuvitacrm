@@ -44,6 +44,13 @@ import {
 
 import { ShortcutHelp } from "./ShortcutHelp"
 
+const ROLE_LABELS = {
+  state_franchisee: "State Franchisee",
+  city_franchisee: "City Franchisee",
+  area_franchisee: "Area Franchisee",
+  retailer: "Retailer",
+}
+
 export function AppSidebar({
   user,
   onLogout,
@@ -55,7 +62,7 @@ export function AppSidebar({
   const userData = {
     name: user?.username || "User",
     email: user?.role 
-      ? (user.role === 'admin' ? 'Administrator' : `Franchisee (${user.referral_code || 'N/A'})`)
+      ? (user.role === 'admin' ? 'Administrator' : `${ROLE_LABELS[user.role] || 'Franchisee'} (${user.referral_code || 'N/A'})`)
       : "User Profile",
     avatar: "",
   }
@@ -69,7 +76,7 @@ export function AppSidebar({
       ),
       isActive: true,
     },
-    ...(!['state_franchisee', 'city_franchisee'].includes(user?.role) ? [{
+    ...(!['state_franchisee', 'city_franchisee', 'area_franchisee'].includes(user?.role) ? [{
       title: "Products",
       url: "#",
       icon: (

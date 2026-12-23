@@ -20,6 +20,15 @@ import toast from 'react-hot-toast';
 import { exportToCSV } from '../lib/exportUtils';
 import { useData } from '../contexts/DataContext';
 
+const COMMISSION_RATES = {
+  state: 0.10,
+  city: 0.15,
+  area: 0.15,
+  retailer: 0.35,
+};
+
+const FRANCHISEE_ROLES = ['state_franchisee', 'city_franchisee', 'area_franchisee'];
+
 const CommissionDashboard = ({ user, onNavigate }) => {
   const { orders: ctxOrders, partners: ctxPartners, loading: ctxLoading, fetchOrders, fetchPartners } = useData();
   const [orders, setOrders] = useState([]);
@@ -67,13 +76,13 @@ const CommissionDashboard = ({ user, onNavigate }) => {
     let current = partner;
     let depth = 0;
     
-    const franchiseeRoles = ['state_franchisee', 'city_franchisee'];
+    const franchiseeRoles = FRANCHISEE_ROLES;
     while (current && depth < 10) {
+      nodes.unshift(current);
       if (franchiseeRoles.includes(user?.role) && current.referral_code.toLowerCase() === user.referral_code.toLowerCase()) {
         break;
       }
       
-      nodes.unshift(current);
       if (current.parent_code) {
         const parent = partners.find(p => p.referral_code.toLowerCase() === current.parent_code.toLowerCase());
         if (parent) {
@@ -101,10 +110,10 @@ const CommissionDashboard = ({ user, onNavigate }) => {
         return 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900';
       case 'city_franchisee':
         return 'bg-violet-100 text-violet-800 border-violet-200 dark:bg-violet-950 dark:text-violet-300 dark:border-violet-900';
+      case 'area_franchisee':
+        return 'bg-green-100 text-green-800 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-900';
       case 'retailer':
         return 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-900';
-      case 'sub_retailer':
-        return 'bg-green-100 text-green-800 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-900';
       default:
         return 'bg-neutral-100 text-neutral-800 border-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:border-neutral-700';
     }
@@ -120,13 +129,13 @@ const CommissionDashboard = ({ user, onNavigate }) => {
     let current = partner;
     let depth = 0;
     
-    const franchiseeRoles = ['state_franchisee', 'city_franchisee'];
+    const franchiseeRoles = FRANCHISEE_ROLES;
     while (current && depth < 10) {
+      chain.unshift(`${current.name} (${current.referral_code})`);
       if (franchiseeRoles.includes(user?.role) && current.referral_code.toLowerCase() === user.referral_code.toLowerCase()) {
         break;
       }
       
-      chain.unshift(`${current.name} (${current.referral_code})`);
       if (current.parent_code) {
         const parent = partners.find(p => p.referral_code.toLowerCase() === current.parent_code.toLowerCase());
         if (parent) {
@@ -147,7 +156,7 @@ const CommissionDashboard = ({ user, onNavigate }) => {
     return chain.join(' → ') || 'Self';
   };
 
-  // Find all partners matching the search term (by code or name) to associate override income
+  // Find all partners matching the search term (by code or name) to associate partner totals
   const matchingPartners = searchTerm.trim() && partners 
     ? partners.filter(p => 
         p.referral_code.toLowerCase().includes(searchTerm.trim().toLowerCase()) ||
@@ -173,6 +182,10 @@ const CommissionDashboard = ({ user, onNavigate }) => {
       let retailerName = '';
       let retailerAmount = 0;
 
+      let areaCode = '';
+      let areaName = '';
+      let areaAmount = 0;
+
       let cityCode = '';
       let cityName = '';
       let cityAmount = 0;
@@ -181,43 +194,37 @@ const CommissionDashboard = ({ user, onNavigate }) => {
       let stateName = '';
       let stateAmount = 0;
 
-      let overrideCode = '';
-      let overrideName = '';
-      let overrideAmount = 0;
-
       const chain = getChainNodes(referralCode);
 
-      // 1. Retailer (35%) - only for retailer / sub_retailer roles
-      if (partner.role === 'retailer' || partner.role === 'sub_retailer') {
+      // 1. Retailer (35%) - only when the order uses a retailer code
+      if (partner.role === 'retailer') {
         retailerCode = partner.referral_code;
         retailerName = partner.name;
-        retailerAmount = commissionableTotal * 0.35;
+        retailerAmount = commissionableTotal * COMMISSION_RATES.retailer;
       }
 
-      // 2. City Franchisee (15%) - resolved from chain
+      // 2. Area Franchisee (15%) - resolved from chain
+      const areaPartner = chain.find(node => node.role === 'area_franchisee');
+      if (areaPartner) {
+        areaCode = areaPartner.referral_code;
+        areaName = areaPartner.name;
+        areaAmount = commissionableTotal * COMMISSION_RATES.area;
+      }
+
+      // 3. City Franchisee (15%) - resolved from chain
       const cityPartner = chain.find(node => node.role === 'city_franchisee');
       if (cityPartner) {
         cityCode = cityPartner.referral_code;
         cityName = cityPartner.name;
-        cityAmount = commissionableTotal * 0.15;
+        cityAmount = commissionableTotal * COMMISSION_RATES.city;
       }
 
-      // 3. Area Franchisee (15%) - resolved from chain
+      // 4. State Franchisee (10%) - resolved from chain
       const statePartner = chain.find(node => node.role === 'state_franchisee');
       if (statePartner) {
         stateCode = statePartner.referral_code;
         stateName = statePartner.name;
-        stateAmount = commissionableTotal * 0.15;
-      }
-
-      // 4. Override Partner (5%) - only applicable if partner is sub_retailer
-      if (partner.role === 'sub_retailer' && partner.parent_code) {
-        const parent = getPartnerByCode(partner.parent_code);
-        if (parent) {
-          overrideCode = parent.referral_code;
-          overrideName = parent.name;
-          overrideAmount = commissionableTotal * 0.05;
-        }
+        stateAmount = commissionableTotal * COMMISSION_RATES.state;
       }
 
       return {
@@ -233,15 +240,15 @@ const CommissionDashboard = ({ user, onNavigate }) => {
         retailerCode,
         retailerName,
         retailerAmount,
+        areaCode,
+        areaName,
+        areaAmount,
         cityCode,
         cityName,
         cityAmount,
         stateCode,
         stateName,
-        stateAmount,
-        overrideCode,
-        overrideName,
-        overrideAmount
+        stateAmount
       };
     })
     .filter(Boolean)
@@ -249,9 +256,9 @@ const CommissionDashboard = ({ user, onNavigate }) => {
     .filter(comm => {
       const matchesPartner = matchingPartners.some(p => 
         (comm.retailerCode || '').toLowerCase() === p.referral_code.toLowerCase() ||
+        (comm.areaCode || '').toLowerCase() === p.referral_code.toLowerCase() ||
         (comm.cityCode || '').toLowerCase() === p.referral_code.toLowerCase() ||
-        (comm.stateCode || '').toLowerCase() === p.referral_code.toLowerCase() ||
-        (comm.overrideCode || '').toLowerCase() === p.referral_code.toLowerCase()
+        (comm.stateCode || '').toLowerCase() === p.referral_code.toLowerCase()
       );
 
       const matchesSearch = 
@@ -259,9 +266,9 @@ const CommissionDashboard = ({ user, onNavigate }) => {
         comm.bill_to_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         comm.referral_code.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (comm.retailerName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (comm.areaName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (comm.cityName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (comm.stateName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (comm.overrideName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         matchesPartner;
 
       const orderDate = new Date(comm.invoice_date).setHours(0, 0, 0, 0);
@@ -276,64 +283,39 @@ const CommissionDashboard = ({ user, onNavigate }) => {
   
   // Franchisee/Admin view specific calculations
   let directEarnings = 0;
-  let overrideEarnings = 0;
   let totalPayableToRetailers = 0;
-  let totalPayableToSubRetailers = 0;
 
   calculatedCommissions.forEach(c => {
-    const franchiseeRoles = ['state_franchisee', 'city_franchisee'];
     // If Franchisee view:
-    if (franchiseeRoles.includes(user?.role)) {
-      const code = user.referral_code.toLowerCase();
-      // Franchisee earnings
-      if (user.role === 'state_franchisee') {
-        if (c.stateCode.toLowerCase() === code) {
-          directEarnings += c.stateAmount;
-        }
-        // Area Franchisee pays City Franchisee (15%) if present
-        if (c.cityCode && c.stateCode.toLowerCase() === code) {
-          totalPayableToRetailers += c.cityAmount;
-        }
-      } else if (user.role === 'city_franchisee') {
-        if (c.cityCode.toLowerCase() === code) {
-          directEarnings += c.cityAmount;
-        }
+    if (FRANCHISEE_ROLES.includes(user?.role)) {
+      const code = (user.referral_code || '').toLowerCase();
+      const isAncestor = [c.stateCode, c.cityCode, c.areaCode].some(tierCode => tierCode.toLowerCase() === code);
+
+      // Franchisee's own tier commission
+      if (user.role === 'state_franchisee' && c.stateCode.toLowerCase() === code) {
+        directEarnings += c.stateAmount;
+      } else if (user.role === 'city_franchisee' && c.cityCode.toLowerCase() === code) {
+        directEarnings += c.cityAmount;
+      } else if (user.role === 'area_franchisee' && c.areaCode.toLowerCase() === code) {
+        directEarnings += c.areaAmount;
       }
 
-      // Track payables to downline retailers/sub-retailers if this user is their ancestor
-      const isAncestor = [c.stateCode.toLowerCase(), c.cityCode.toLowerCase()].includes(code);
-      if (isAncestor) {
-        if (c.partner_role === 'retailer') {
-          totalPayableToRetailers += c.retailerAmount; // 35%
-        } else if (c.partner_role === 'sub_retailer') {
-          totalPayableToSubRetailers += c.retailerAmount; // 35%
-          if (c.overrideCode.toLowerCase() === code) {
-            overrideEarnings += c.overrideAmount;
-          } else {
-            totalPayableToRetailers += c.overrideAmount; // 5% override goes to downline retailer
-          }
-        }
+      // Track payables to downline retailers if this user is their ancestor
+      if (isAncestor && c.partner_role === 'retailer') {
+        totalPayableToRetailers += c.retailerAmount; // 35%
       }
     } else {
-      // Main Admin totals
-      directEarnings += (c.stateAmount || 0) + (c.cityAmount || 0);
-      
-      if (c.partner_role === 'retailer') {
-        totalPayableToRetailers += c.retailerAmount;
-      } else if (c.partner_role === 'sub_retailer') {
-        totalPayableToSubRetailers += c.retailerAmount;
-        totalPayableToRetailers += c.overrideAmount;
-      }
+      // Main Admin totals: all franchisee tier shares + retailer payables
+      directEarnings += (c.stateAmount || 0) + (c.cityAmount || 0) + (c.areaAmount || 0);
+      totalPayableToRetailers += (c.retailerAmount || 0);
     }
   });
 
-  const totalCommissionsPaid = directEarnings + overrideEarnings + totalPayableToRetailers + totalPayableToSubRetailers;
-
   // Calculated totals for filtered invoices summary row
   let filteredTotalRetailer = 0;
+  let filteredTotalArea = 0;
   let filteredTotalCity = 0;
   let filteredTotalState = 0;
-  let filteredTotalOverride = 0;
 
   if (searchTerm.trim()) {
     calculatedCommissions.forEach(c => {
@@ -341,6 +323,11 @@ const CommissionDashboard = ({ user, onNavigate }) => {
         (c.retailerCode || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (c.retailerName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         matchingPartners.some(p => (c.retailerCode || '').toLowerCase() === p.referral_code.toLowerCase());
+
+      const isAreaMatch = 
+        (c.areaCode || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (c.areaName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        matchingPartners.some(p => (c.areaCode || '').toLowerCase() === p.referral_code.toLowerCase());
 
       const isCityMatch = 
         (c.cityCode || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -352,24 +339,19 @@ const CommissionDashboard = ({ user, onNavigate }) => {
         (c.stateName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         matchingPartners.some(p => (c.stateCode || '').toLowerCase() === p.referral_code.toLowerCase());
 
-      const isOverrideMatch = 
-        (c.overrideCode || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (c.overrideName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        matchingPartners.some(p => (c.overrideCode || '').toLowerCase() === p.referral_code.toLowerCase());
-
       if (isRetailerMatch) filteredTotalRetailer += c.retailerAmount || 0;
+      if (isAreaMatch) filteredTotalArea += c.areaAmount || 0;
       if (isCityMatch) filteredTotalCity += c.cityAmount || 0;
       if (isStateMatch) filteredTotalState += c.stateAmount || 0;
-      if (isOverrideMatch) filteredTotalOverride += c.overrideAmount || 0;
     });
   } else {
     filteredTotalRetailer = calculatedCommissions.reduce((sum, c) => sum + (c.retailerAmount || 0), 0);
+    filteredTotalArea = calculatedCommissions.reduce((sum, c) => sum + (c.areaAmount || 0), 0);
     filteredTotalCity = calculatedCommissions.reduce((sum, c) => sum + (c.cityAmount || 0), 0);
     filteredTotalState = calculatedCommissions.reduce((sum, c) => sum + (c.stateAmount || 0), 0);
-    filteredTotalOverride = calculatedCommissions.reduce((sum, c) => sum + (c.overrideAmount || 0), 0);
   }
 
-  const filteredCombinedTotal = filteredTotalRetailer + filteredTotalCity + filteredTotalState + filteredTotalOverride;
+  const filteredCombinedTotal = filteredTotalRetailer + filteredTotalArea + filteredTotalCity + filteredTotalState;
 
   // Determine total label based on search
   let totalLabel = "Total";
@@ -398,28 +380,28 @@ const CommissionDashboard = ({ user, onNavigate }) => {
       "Commissionable Value (Net)": `INR ${c.commissionable_amount.toFixed(2)}`,
       "Referral Code Used": c.referral_code,
       "Partner Level": c.partner_role,
-      "Area Franchisee Name": c.stateName || 'N/A',
-      "Area Franchisee Code": c.stateCode || 'N/A',
-      "Area Franchisee Commission (15%)": `INR ${c.stateAmount.toFixed(2)}`,
+      "State Franchisee Name": c.stateName || 'N/A',
+      "State Franchisee Code": c.stateCode || 'N/A',
+      "State Franchisee Commission (10%)": `INR ${c.stateAmount.toFixed(2)}`,
       "City Franchisee Name": c.cityName || 'N/A',
       "City Franchisee Code": c.cityCode || 'N/A',
       "City Franchisee Commission (15%)": `INR ${c.cityAmount.toFixed(2)}`,
+      "Area Franchisee Name": c.areaName || 'N/A',
+      "Area Franchisee Code": c.areaCode || 'N/A',
+      "Area Franchisee Commission (15%)": `INR ${c.areaAmount.toFixed(2)}`,
       "Retailer Name": c.retailerName || 'N/A',
       "Retailer Code": c.retailerCode || 'N/A',
-      "Retailer Commission (35%)": `INR ${c.retailerAmount.toFixed(2)}`,
-      "Override Partner Name": c.overrideName || 'N/A',
-      "Override Code": c.overrideCode || 'N/A',
-      "Override Commission (5%)": `INR ${c.overrideAmount.toFixed(2)}`
+      "Retailer Commission (35%)": `INR ${c.retailerAmount.toFixed(2)}`
     }));
     exportToCSV(exportData, `Commissions_${new Date().toISOString().split('T')[0]}.csv`);
   };
 
   const getBadgeForRole = (role) => {
     switch (role) {
-      case 'state_franchisee': return <Badge tone="attention">Area Franchisee</Badge>;
+      case 'state_franchisee': return <Badge tone="attention">State Franchisee</Badge>;
       case 'city_franchisee': return <Badge tone="warning">City Franchisee</Badge>;
+      case 'area_franchisee': return <Badge tone="success">Area Franchisee</Badge>;
       case 'retailer': return <Badge tone="info">Retailer</Badge>;
-      case 'sub_retailer': return <Badge tone="success">Sub-Retailer</Badge>;
       default: return <Badge tone="subdued">Partner</Badge>;
     }
   };
@@ -428,7 +410,7 @@ const CommissionDashboard = ({ user, onNavigate }) => {
     <Page
       fullWidth
       title="Commission Dashboard"
-      subtitle="Monitor branch earnings, overrides, and downline commission payables in real-time"
+      subtitle="Monitor branch earnings, tier commissions, and downline payables in real-time"
       compactTitle
       secondaryActions={[
         {
@@ -442,7 +424,7 @@ const CommissionDashboard = ({ user, onNavigate }) => {
         {/* Metric Cards */}
         <Layout.Section>
           <Grid>
-            <Grid.Cell columnSpan={{ xs: 6, sm: 6, md: 3, lg: 3, xl: 3 }}>
+            <Grid.Cell columnSpan={{ xs: 6, sm: 6, md: 4, lg: 4, xl: 4 }}>
               <LegacyCard title="Total Branch Revenue" sectioned>
                 <BlockStack gap="100">
                   <Text variant="heading2xl" as="p">
@@ -455,41 +437,30 @@ const CommissionDashboard = ({ user, onNavigate }) => {
                 </BlockStack>
               </LegacyCard>
             </Grid.Cell>
-            <Grid.Cell columnSpan={{ xs: 6, sm: 6, md: 3, lg: 3, xl: 3 }}>
-              <LegacyCard title={['state_franchisee', 'city_franchisee'].includes(user?.role) ? "Owner Earnings" : "Total Franchisee Earnings"} sectioned>
+            <Grid.Cell columnSpan={{ xs: 6, sm: 6, md: 4, lg: 4, xl: 4 }}>
+              <LegacyCard title={FRANCHISEE_ROLES.includes(user?.role) ? "Owner Earnings" : "Total Franchisee Earnings"} sectioned>
                 <BlockStack gap="100">
                   <Text variant="heading2xl" as="p" tone="success">
-                    ₹{(['state_franchisee', 'city_franchisee'].includes(user?.role) ? (directEarnings + overrideEarnings) : directEarnings).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ₹{directEarnings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </Text>
                   <InlineStack align="start" gap="100">
                     <Badge tone="success">Earnings</Badge>
-                    <Text variant="bodySm" tone="subdued">direct & override share</Text>
+                    <Text variant="bodySm" tone="subdued">
+                      {FRANCHISEE_ROLES.includes(user?.role) ? 'your tier commission share' : 'state, city & area shares'}
+                    </Text>
                   </InlineStack>
                 </BlockStack>
               </LegacyCard>
             </Grid.Cell>
-            <Grid.Cell columnSpan={{ xs: 6, sm: 6, md: 3, lg: 3, xl: 3 }}>
-              <LegacyCard title={['state_franchisee', 'city_franchisee'].includes(user?.role) ? "Retailer Payables" : "Total Retailer Payables"} sectioned>
+            <Grid.Cell columnSpan={{ xs: 6, sm: 6, md: 4, lg: 4, xl: 4 }}>
+              <LegacyCard title={FRANCHISEE_ROLES.includes(user?.role) ? "Retailer Payables" : "Total Retailer Payables"} sectioned>
                 <BlockStack gap="100">
                   <Text variant="heading2xl" as="p" tone="success">
                     ₹{totalPayableToRetailers.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </Text>
                   <InlineStack align="start" gap="100">
                     <Badge tone="attention">Payable</Badge>
-                    <Text variant="bodySm" tone="subdued">to downline retailers</Text>
-                  </InlineStack>
-                </BlockStack>
-              </LegacyCard>
-            </Grid.Cell>
-            <Grid.Cell columnSpan={{ xs: 6, sm: 6, md: 3, lg: 3, xl: 3 }}>
-              <LegacyCard title={['state_franchisee', 'city_franchisee'].includes(user?.role) ? "Sub-Retailer Payables" : "Total Sub-Retailer Payables"} sectioned>
-                <BlockStack gap="100">
-                  <Text variant="heading2xl" as="p" tone="success">
-                    ₹{totalPayableToSubRetailers.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Text>
-                  <InlineStack align="start" gap="100">
-                    <Badge tone="attention">Payable</Badge>
-                    <Text variant="bodySm" tone="subdued">to downline sub-retailers</Text>
+                    <Text variant="bodySm" tone="subdued">to downline retailers (35%)</Text>
                   </InlineStack>
                 </BlockStack>
               </LegacyCard>
@@ -564,10 +535,10 @@ const CommissionDashboard = ({ user, onNavigate }) => {
                   { title: 'Customer' },
                   { title: 'Sales Total' },
                   { title: 'Code Used' },
-                  { title: 'Area Franchisee (15%)' },
+                  { title: 'State Franchisee (10%)' },
                   { title: 'City Franchisee (15%)' },
-                  { title: 'Retailer (35%)' },
-                  { title: 'Override Partner (5%)' }
+                  { title: 'Area Franchisee (15%)' },
+                  { title: 'Retailer (35%)' }
                 ]}
                 selectable={false}
               >
@@ -636,22 +607,24 @@ const CommissionDashboard = ({ user, onNavigate }) => {
                         )}
                       </IndexTable.Cell>
                       <IndexTable.Cell>
-                        {comm.retailerName ? (
+                        {comm.areaName ? (
                           <BlockStack gap="050">
                             <Text variant="bodyMd" fontWeight="bold" as="span">
-                              {comm.retailerName}
+                              {comm.areaName}
                             </Text>
-                            <Text variant="bodyXs" tone="success">₹{comm.retailerAmount.toFixed(2)}</Text>
+                            <Text variant="bodyXs" tone="success">₹{comm.areaAmount.toFixed(2)}</Text>
                           </BlockStack>
                         ) : (
                           <Text variant="bodyMd" tone="subdued">—</Text>
                         )}
                       </IndexTable.Cell>
                       <IndexTable.Cell>
-                        {comm.overrideName ? (
+                        {comm.retailerName ? (
                           <BlockStack gap="050">
-                            <Text variant="bodyMd" fontWeight="bold" as="span">{comm.overrideName}</Text>
-                            <Text variant="bodyXs" tone="success">₹{comm.overrideAmount.toFixed(2)}</Text>
+                            <Text variant="bodyMd" fontWeight="bold" as="span">
+                              {comm.retailerName}
+                            </Text>
+                            <Text variant="bodyXs" tone="success">₹{comm.retailerAmount.toFixed(2)}</Text>
                           </BlockStack>
                         ) : (
                           <Text variant="bodyMd" tone="subdued">—</Text>
@@ -683,7 +656,7 @@ const CommissionDashboard = ({ user, onNavigate }) => {
                   </IndexTable.Cell>
                   <IndexTable.Cell className="bg-zinc-50 dark:bg-zinc-900/30 border-t-2 border-double border-zinc-200 dark:border-zinc-800">
                     <BlockStack gap="050">
-                      <Text variant="bodyXs" tone="subdued">Total Area</Text>
+                      <Text variant="bodyXs" tone="subdued">Total State</Text>
                       <Text variant="bodyMd" fontWeight="bold" tone="success">
                         ₹{filteredTotalState.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </Text>
@@ -699,17 +672,17 @@ const CommissionDashboard = ({ user, onNavigate }) => {
                   </IndexTable.Cell>
                   <IndexTable.Cell className="bg-zinc-50 dark:bg-zinc-900/30 border-t-2 border-double border-zinc-200 dark:border-zinc-800">
                     <BlockStack gap="050">
-                      <Text variant="bodyXs" tone="subdued">Total Retailer</Text>
+                      <Text variant="bodyXs" tone="subdued">Total Area</Text>
                       <Text variant="bodyMd" fontWeight="bold" tone="success">
-                        ₹{filteredTotalRetailer.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        ₹{filteredTotalArea.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </Text>
                     </BlockStack>
                   </IndexTable.Cell>
                   <IndexTable.Cell className="bg-zinc-50 dark:bg-zinc-900/30 border-t-2 border-double border-zinc-200 dark:border-zinc-800">
                     <BlockStack gap="050">
-                      <Text variant="bodyXs" tone="subdued">Total Override</Text>
+                      <Text variant="bodyXs" tone="subdued">Total Retailer</Text>
                       <Text variant="bodyMd" fontWeight="bold" tone="success">
-                        ₹{filteredTotalOverride.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        ₹{filteredTotalRetailer.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </Text>
                     </BlockStack>
                   </IndexTable.Cell>

@@ -321,13 +321,13 @@ if (!prodNames.includes('product_json')) {
       }
     }
 
-    // Migration: rename franchisee role to state_franchisee in referrals and users
+    // Migration: normalize legacy roles (franchisee -> state_franchisee, sub_retailer -> retailer)
     try {
       db.exec("UPDATE referrals SET role = 'state_franchisee' WHERE role = 'franchisee'");
       db.exec("UPDATE referrals SET role = 'state_franchisee' WHERE role IS NULL OR role = ''");
-      db.exec("UPDATE users SET role = 'state_franchisee' WHERE role = 'franchisee'");
+      db.exec("UPDATE referrals SET role = 'retailer' WHERE role = 'sub_retailer'");
     } catch (e) {
-      console.error("Migration error renaming franchisee role:", e.message);
+      console.error("Migration error normalizing legacy referral roles:", e.message);
     }
 
     // Migrations for local users table
@@ -335,6 +335,14 @@ if (!prodNames.includes('product_json')) {
     const usersColNames = usersCols.map(c => c.name);
     if (!usersColNames.includes('referral_code')) db.exec("ALTER TABLE users ADD COLUMN referral_code TEXT");
     if (!usersColNames.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'state_franchisee'");
+
+    // Migration: normalize legacy roles in local users
+    try {
+      db.exec("UPDATE users SET role = 'state_franchisee' WHERE role = 'franchisee'");
+      db.exec("UPDATE users SET role = 'retailer' WHERE role = 'sub_retailer'");
+    } catch (e) {
+      console.error("Migration error normalizing legacy user roles:", e.message);
+    }
 
     // Migrations for invoice_templates table
     const templateCols = db.prepare("PRAGMA table_info(invoice_templates)").all();
@@ -396,7 +404,7 @@ function getDb() {
 }
 
 const dbHelpers = {
-  signup: async (username, password, referralCode, role = 'franchisee') => {
+  signup: async (username, password, referralCode, role = 'state_franchisee') => {
     try {
       // Pre-check for existing username
       const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
@@ -431,7 +439,7 @@ const dbHelpers = {
     try {
       const info = db.prepare(
         'INSERT INTO referrals (name, email, phone, referral_code, role) VALUES (?, ?, ?, ?, ?)'
-      ).run(data.name, data.email, data.phone, data.referral_code, data.role || 'state_franchisee');
+      ).run(data.name, data.email, data.phone, data.referral_code, data.role || 'retailer');
       return { success: true, id: info.lastInsertRowid };
     } catch (error) {
       if (error.code === 'SQLITE_CONSTRAINT') {
@@ -444,7 +452,7 @@ const dbHelpers = {
     try {
       const info = db.prepare(
         'UPDATE referrals SET name = ?, email = ?, phone = ?, referral_code = ?, role = ? WHERE id = ?'
-      ).run(data.name, data.email, data.phone, data.referral_code, data.role || 'state_franchisee', data.id);
+      ).run(data.name, data.email, data.phone, data.referral_code, data.role || 'retailer', data.id);
       return { success: true, updated: info.changes > 0 };
     } catch (error) {
       return { success: false, error: error.message };
@@ -1033,7 +1041,7 @@ const dbHelpers = {
     try {
       let query = 'SELECT * FROM customers';
       let params = [];
-      if (['state_franchisee', 'city_franchisee'].includes(role) && referralCode) {
+      if (['state_franchisee', 'city_franchisee', 'area_franchisee'].includes(role) && referralCode) {
         query += `
           WHERE 
             LOWER(referral_code) IN (
@@ -1081,7 +1089,7 @@ const dbHelpers = {
         LEFT JOIN orders ON customers.name = orders.bill_to_name
       `;
       let params = [];
-      if (['state_franchisee', 'city_franchisee'].includes(role) && referralCode) {
+      if (['state_franchisee', 'city_franchisee', 'area_franchisee'].includes(role) && referralCode) {
         query += `
           WHERE 
             LOWER(customers.referral_code) IN (
@@ -1179,7 +1187,7 @@ const dbHelpers = {
       // Branch isolation filter
       let branchFilter = "";
       const branchParams = [];
-      if (['state_franchisee', 'city_franchisee'].includes(role) && referralCode) {
+      if (['state_franchisee', 'city_franchisee', 'area_franchisee'].includes(role) && referralCode) {
         // Fetch all downline ids including self using recursive CTE
         const ids = db.prepare(`
           WITH RECURSIVE downline AS (
@@ -1259,7 +1267,7 @@ const dbHelpers = {
       let totalCustomersQuery = "SELECT COUNT(*) FROM customers";
       let totalCustomersParams = [];
       
-      if (['state_franchisee', 'city_franchisee'].includes(role) && referralCode) {
+      if (['state_franchisee', 'city_franchisee', 'area_franchisee'].includes(role) && referralCode) {
         totalCustomersQuery = `
           SELECT COUNT(*) FROM customers
           WHERE 
